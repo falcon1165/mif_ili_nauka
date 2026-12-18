@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Миф или наука: викторина</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#f4f1ea; --card:#fffdf8; --ink:#1d2430; --muted:#66707c; --line:#d9d3c5;
+  --accent:#1f5f8b; --accent-ink:#fff; --ok:#2c7a4b; --okbg:#e2f1e7; --bad:#b3372f; --badbg:#f7e1de;
+  --btn:#efeadd; --btn-h:#e6dfcd; --gold:#b8860b;
+  --display:Georgia,'Times New Roman',serif; --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12161c; --card:#1a2028; --ink:#e4e7eb; --muted:#97a1ac; --line:#2c3541;
+  --accent:#5fa8dc; --accent-ink:#0b1722; --ok:#6fc98f; --okbg:#173325; --bad:#ec7b72; --badbg:#3a1c19;
+  --btn:#232b36; --btn-h:#2b3542; --gold:#e0b84a;}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.top b{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px}
+h1{font:800 clamp(34px,10vw,50px)/1.02 var(--display);margin:0;letter-spacing:-.01em}
+h2{font:700 21px/1.25 var(--display);margin:0;text-wrap:balance}
+p{margin:0}
+.muted{color:var(--muted);font-size:14px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:14px 16px;font-weight:600;min-height:48px}
+.btn.ghost{background:var(--btn);color:var(--ink);border:1px solid var(--line)}
+.ladder{display:flex;gap:4px}
+.step{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.step.done{background:var(--accent)}
+.step.cur{background:var(--gold)}
+.step.chk{outline:2px solid var(--muted);outline-offset:1px}
+.prize{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.prize b{color:var(--gold);font-size:16px}
+.q{font:700 22px/1.3 var(--display);text-wrap:balance}
+.opts{display:flex;flex-direction:column;gap:9px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:13px;min-height:52px}
+.opt:hover:not(:disabled){background:var(--btn-h)}
+.opt .l{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--accent)}
+.opt.gone{opacity:.25;pointer-events:none;text-decoration:line-through}
+.opt.right{background:var(--okbg);border-color:var(--ok)}
+.opt.right .l{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.wrong{background:var(--badbg);border-color:var(--bad)}
+.opt.wrong .l{background:var(--bad);border-color:var(--bad);color:#fff}
+.bar{display:block;height:6px;border-radius:3px;background:var(--accent);margin-top:6px;opacity:.7}
+.life{display:flex;gap:8px;flex-wrap:wrap}
+.life button{flex:1;min-width:96px;background:none;border:1.5px solid var(--accent);color:var(--accent);border-radius:8px;padding:9px 8px;font-size:13px;font-weight:600}
+.life button:disabled{opacity:.35;border-style:dashed;cursor:default}
+.aunt{background:var(--btn);border-left:4px solid var(--gold);padding:10px 12px;border-radius:4px;font-size:15px}
+.verdict{font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.exp{display:flex;flex-direction:column;gap:10px;font-size:16px}
+.src{font-size:14px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted)}
+.src a{color:var(--accent);word-break:break-word}
+.foot{font-size:12px;color:var(--muted);line-height:1.45}
+.big{font:800 40px/1 var(--display);color:var(--gold)}
+@media (prefers-reduced-motion:no-preference){.card{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const PRIZES=[1000,2000,3000,5000,10000,15000,25000,50000,100000,250000,500000,1000000];
+const SAFE=[4,8]; // несгораемые: 10 000 и 100 000
+const Q=[
+{q:"Артроз кистей нашли у 21,5% людей, которые никогда не хрустят пальцами. А у тех, кто хрустит?",
+ o:["Примерно у 18%: разница статистически незначима","Около 40%","Около 60%","Около 5%"],c:0,t:"миф",
+ e:"В исследовании 215 человек от 50 до 89 лет с рентгеном кисти. Артроз нашли у 18,1% любителей хруста и у 21,5% остальных (p = 0,548). Ни длительность привычки, ни число «хрустов» за жизнь с артрозом не связаны.",
+ s:"Deweber K. et al., J Am Board Fam Med, 2011",u:"https://pubmed.ncbi.nlm.nih.gov/21383216/"},
+{q:"Что нашёл обзор 2015 года про «детокс-диеты», которые обещают вывести токсины и помочь похудеть?",
+ o:["Они выводят тяжёлые металлы, но не помогают похудеть","Убедительных исследований в их пользу нет","Работают, если пить только соки","Помогают только людям с ожирением"],c:1,t:"миф",
+ e:"Обзор не нашёл убедительных исследований, показывающих, что детокс-диеты выводят токсины или помогают держать вес. Похудение обычно связано с очень низкой калорийностью и возвращается при обычном питании. Выведением занимаются печень и почки, а часть «очищающих» процедур небезопасна.",
+ s:"Klein A.V., Kiat H., J Hum Nutr Diet, 2015; обзор NCCIH (США)",u:"https://pubmed.ncbi.nlm.nih.gov/25522674/"},
+{q:"Для скольких состояний австралийский NHMRC, изучив 225 исследований, нашёл надёжные доказательства эффективности гомеопатии?",
+ o:["Для трёх: мигрень, аллергия, бессонница","Для половины из изученных","Для детских болезней","Ни для одного"],c:3,t:"миф",
+ e:"Совет заключил, что нет состояний, при которых была бы надёжная доказательная база эффективности гомеопатии. Он не рекомендует применять её при хронических и серьёзных болезнях.",
+ s:"NHMRC, Information Paper, 2015",u:"https://apo.org.au/node/53563"},
+{q:"Что показал мета-анализ 23 исследований о влиянии сахара на поведение и внимание детей?",
+ o:["Ни по одному из 14 показателей эффект не отличался от нуля","Сахар повышал активность, но только у мальчиков","Сахар улучшал внимание на уроках","Поведение ухудшалось через час после сладкого"],c:0,t:"миф",
+ e:"Для всех 14 показателей поведения и когнитивных функций доверительные интервалы включали ноль. Авторы оговариваются: небольшой эффект или эффект у отдельных детей исключить нельзя. А «бесятся» на празднике из-за самого праздника.",
+ s:"Wolraich M.L. et al., JAMA, 1995",u:"https://pubmed.ncbi.nlm.nih.gov/7474248/"},
+{q:"Помогает ли мёд от кашля у детей?",
+ o:["Нет, он не лучше воды","Вероятно, немного уменьшает кашель, но доказательства слабые, а детям до года нельзя","Да, он надёжнее детских сиропов от кашля","Вредит: усиливает кашель"],c:1,t:"зависит",
+ e:"Обзор Cochrane (6 небольших исследований, 899 детей от года до 18 лет): мёд, вероятно, снижает кашель сильнее, чем отсутствие лечения или плацебо, но качество работ низкое или среднее, а лечили обычно одну ночь. Побочные эффекты со стороны ЖКТ были чаще, чем на плацебо. Мёд нельзя детям младше 12 месяцев. Авторы подчёркивают: убедительных доказательств «за» или «против» нет.",
+ s:"Oduwole O. et al., Cochrane Database Syst Rev, 2018",u:"https://www.cochrane.org/evidence/CD007094"},
+{q:"В обзорах Cochrane сравнивали антибиотики и пустышку при обычной простуде. Что с побочными эффектами?",
+ o:["Побочные эффекты встречались одинаково часто","Антибиотики вызывали их чаще, а симптомы заметно не облегчили","Побочных эффектов не было вообще","Они были только у детей"],c:1,t:"миф",
+ e:"Симптомы не стали заметно легче (ОР 0,95; 95% ДИ 0,59–1,51), нежелательные эффекты встречались чаще (ОР 1,80; у взрослых 2,62). Простуду вызывают вирусы, на которые антибиотики не действуют. Лишнее применение ещё и ускоряет рост устойчивости бактерий.",
+ s:"Kenealy T., Arroll B., Cochrane Database Syst Rev, 2013",u:"https://www.cochrane.org/evidence/CD000247_antibiotics-common-cold-and-acute-purulent-rhinitis"},
+{q:"В Дании наблюдали 657 461 ребёнка. Каким было отношение рисков аутизма у привитых КПК по сравнению с непривитыми?",
+ o:["В 1,5 раза выше","В 3 раза выше","0,93: не выше, чем у непривитых","На треть ниже"],c:2,t:"миф",
+ e:"Аутизм диагностировали у 6 517 детей. Отношение рисков после поправки на другие факторы 0,93 (95% ДИ 0,85–1,02). Повышенного риска не нашли ни в группах повышенной уязвимости, ни в виде скопления случаев после прививки.",
+ s:"Hviid A. et al., Ann Intern Med, 2019",u:"https://pubmed.ncbi.nlm.nih.gov/30831578/"},
+{q:"В эксперименте 50 любителей кофе в течение нескольких дней пили по 4 порции кофе в день или столько же воды. Что показал общий объём воды в организме?",
+ o:["На кофе он снижался на 20%","Различий между кофе и водой не нашли","Кофе увлажнял заметно лучше воды","Обезвоживание наступило у всех"],c:1,t:"зависит",
+ e:"Общая вода в организме, объём мочи и другие показатели не различались. Но выборка маленькая (только мужчины, привыкшие к 3–6 чашкам в день), а исследование финансировал институт кофе. Поэтому честный вывод такой: при привычном умеренном потреблении обезвоживания, скорее всего, нет, но одной работы мало.",
+ s:"Killer S.C., Blannin A.K., Jeukendrup A.E., PLoS ONE, 2014",u:"https://pmc.ncbi.nlm.nih.gov/articles/PMC3886980"},
+{q:"В Квинсленде 1 621 взрослого разделили: одни ежедневно мазались кремом SPF 16, другие по желанию. Сколько первых меланом нашли за 10+ лет в этих группах?",
+ o:["Поровну","Больше у тех, кто мазался ежедневно","Не нашли ни одной","11 у мазавшихся ежедневно против 22 у остальных"],c:3,t:"работает",
+ e:"Результат по всем меланомам авторы назвали пограничным по статистической значимости. Для инвазивной меланомы снижение составило 73%, но это исследовательский вывод, который читают осторожно. Это рандомизированное исследование, а не наблюдение, поэтому данные весомее обычных.",
+ s:"Green A.C. et al., J Clin Oncol, 2011",u:"https://pubmed.ncbi.nlm.nih.gov/21135266/"},
+{q:"Что показал обзор Cochrane про витамин С у марафонцев, лыжников и солдат на арктических учениях?",
+ o:["Он не повлиял на простуды","Простуд стало на 5% меньше","Риск простуды снизился примерно вдвое","Простуд стало больше"],c:2,t:"работает",
+ e:"В пяти исследованиях (598 человек) под краткой экстремальной нагрузкой отношение рисков составило 0,48, то есть риск простуды снизился примерно вдвое. Но у обычных людей регулярный витамин С частоту простуд не меняет (11 306 участников, ОР 0,97), а лишь немного сокращает их: на 8% у взрослых и на 14% у детей.",
+ s:"Hemilä H., Chalker E., Cochrane Database Syst Rev, 2013",u:"https://www.cochrane.org/CD000980/ARI_vitamin-c-for-the-common-cold"},
+{q:"Риновирус (главный вирус простуды) в лаборатории исследовали при 33°C (как в прохладном носу) и 37°C. Что нашли?",
+ o:["При 33°C он лучше размножался, а иммунный ответ был слабее","Он погибал при температуре ниже 35°C","Температура не влияла","Он размножался только при 37°C"],c:0,t:"зависит",
+ e:"Это работа на клетках дыхательных путей мышей. Вирус размножался легче при 33°C, а противовирусный иммунный ответ был слабее. Авторы осторожны: это может подтверждать старый совет «не простывать», но человеческих доказательств, что холод вызывает простуду, пока нет.",
+ s:"Foxman E.F. et al., PNAS, 2015",u:"https://pubmed.ncbi.nlm.nih.gov/25561542/"},
+{q:"Cochrane: гриппом за сезон заболевали около 2,3% непривитых здоровых взрослых. А привитых инактивированной вакциной?",
+ o:["Около 2,2%: разницы почти нет","Практически 0%","Около 5%","Около 0,9%"],c:3,t:"работает",
+ e:"Вакцина, вероятно, снижает риск гриппа более чем вдвое. Но в абсолютных цифрах это примерно один предотвращённый случай на 71 привитого. На госпитализации и больничные заметного влияния не нашли (низкая достоверность). Чуть чаще бывает небольшая температура (около 2,3% против 1,5%). Оценки относятся к здоровым взрослым и инактивированным вакцинам.",
+ s:"Demicheli V. et al., Cochrane Database Syst Rev, 2018",u:"https://www.cochrane.org/CD001269/ARI_vaccines-prevent-influenza-healthy-adults"},
+{q:"Откуда взялась рекомендация «8 стаканов воды в день» и что о ней говорит обзор физиолога Валтина (2002)?",
+ o:["Её строго подтвердили клинические исследования","Научных доказательств для неё не нашли; норма, вероятно, выросла из недопонимания","Она доказана только для мужчин","Она доказана только для жаркого климата"],c:1,t:"миф",
+ e:"Валтин не нашёл научных оснований для правила «8×8». Скорее всего, оно выросло из слов о том, что на каждую килокалорию нужен миллилитр воды, а большая часть этой воды уже есть в пище. Напитки с кофеином тоже считаются. Оговорки: вывод для здоровых взрослых в умеренном климате; при жаре, нагрузках, камнях в почках воды нужно больше.",
+ s:"Valtin H., Am J Physiol Regul Integr Comp Physiol, 2002",u:"https://pubmed.ncbi.nlm.nih.gov/12376390/"},
+{q:"Метаанализ 13 рандомизированных исследований сравнил тех, кто завтракает, и тех, кто завтрак пропускает. Что с весом?",
+ o:["Завтракающие худели заметно сильнее","Преимущества завтрака не нашли: пропускавшие в среднем были даже чуть легче (на 0,44 кг)","Пропускавшие завтрак набирали по 5 кг","Разницы не было ни по весу, ни по калориям"],c:1,t:"миф",
+ e:"Завтракавшие не худели сильнее, зато в среднем съедали на 260 ккал в сутки больше. Это про вес в коротких исследованиях взрослых из богатых стран, качество работ в основном низкое. Вывод «завтрак не нужен для здоровья» из этого делать нельзя: речь о похудении.",
+ s:"Sievert K. et al., BMJ, 2019",u:"https://www.bmj.com/content/364/bmj.l42"},
+{q:"В Дании 358 403 абонентов мобильной связи наблюдали с 1990 по 2007 год. Что с опухолями мозга у тех, кто пользуется телефоном 13+ лет?",
+ o:["Риск вырос вдвое","Риск вырос на 30%","Заметного повышения риска не нашли (отношение около 1,0)","Риск снизился вдвое"],c:2,t:"миф",
+ e:"Отношение частоты опухолей ЦНС у абонентов со стажем 13+ лет 1,03 (95% ДИ 0,83–1,27) у мужчин и 0,91 (0,41–2,04) у женщин. Зависимости от стажа и расположения опухоли тоже не нашли. Ограничение: авторы оценивали стаж подписки, а не время разговоров, поэтому вопрос не закрыт навсегда.",
+ s:"Frei P. et al., BMJ, 2011",u:"https://pmc.ncbi.nlm.nih.gov/articles/PMC3197791"},
+{q:"Что показал обзор Cochrane (81 исследование) про зубную пасту с фтором у детей и подростков?",
+ o:["Она снижает кариес постоянных зубов по сравнению с пастой без фтора","Разницы с пастой без фтора нет","Фтор защищает только взрослых","Эффект есть, только если чистить зубы пять раз в день"],c:0,t:"работает",
+ e:"Пасты с 1000–1250 и 1450–1500 ppm фтора уменьшали кариес постоянных зубов по сравнению с пастами без фтора (высокая и умеренная достоверность). Чем выше концентрация, тем лучше защита, но выше и риск флюороза у маленьких детей, поэтому для малышей дозировку подбирают осторожно.",
+ s:"Walsh T. et al., Cochrane Database Syst Rev, 2019",u:"https://www.cochrane.org/CD007868"},
+{q:"Помогают ли пробиотики предотвратить диарею, вызванную бактерией C. difficile, у тех, кто принимает антибиотики?",
+ o:["Нет, это только маркетинг","Да, одинаково всем и всегда","Да, но выраженно только там, где исходный риск выше 5%","Да, но только детям"],c:2,t:"зависит",
+ e:"В обзоре Cochrane (31 исследование, 8 672 участника) пробиотики снижали риск такой диареи (ОР 0,40, умеренная достоверность). Где риск исходно выше 5%, эффект сильный (ОР 0,30); где 0–2%, эффект неясен (ОР 0,77; 95% ДИ 0,45–1,32). Выбирать пробиотик и штамм стоит вместе с врачом.",
+ s:"Goldenberg J.Z. et al., Cochrane Database Syst Rev, 2017",u:"https://pubmed.ncbi.nlm.nih.gov/29257353/"},
+{q:"Что показал обзор Cochrane (24 исследования) про эхинацею и простуду?",
+ o:["Эхинацея лечит простуду за 2–3 дня","Возможно, слегка снижает частоту простуд, а лечебного эффекта нет","Повышает риск простуды","Работает только у детей"],c:1,t:"зависит",
+ e:"В объединённом (поисковом) анализе 9 исследований простуд при приёме эхинацеи было меньше (ОР 0,83; 95% ДИ 0,75–0,92), но авторы считают эффект небольшим, а исследования слишком малыми. Для лечения уже начавшейся простуды лучшие по качеству работы пользы не показали. Побочные эффекты (головная боль, тошнота, неприятный вкус) встречались чаще, чем на плацебо.",
+ s:"Karsch-Völk M. et al., JAMA, 2015 (по обзору Cochrane 2014)",u:"https://pmc.ncbi.nlm.nih.gov/articles/PMC4367446"}
+];
+
+// d = сложность 1-5; st = утверждение для детектора; v = вердикт (миф/правда/зависит)
+const META=[[1,"Хруст пальцами приводит к артрозу кистей.","миф"],[1,"Детокс-диеты выводят токсины из организма.","миф"],[2,"У гомеопатии есть надёжные доказательства эффективности хотя бы при одном состоянии.","миф"],[2,"Сахар делает детей гиперактивными.","миф"],[3,"Мёд, вероятно, немного уменьшает кашель у детей старше года.","зависит"],[3,"Антибиотики помогают при обычной простуде.","миф"],[3,"Прививка КПК повышает риск аутизма.","миф"],[4,null,null],[4,"Ежедневное использование солнцезащитного крема снижает риск меланомы.","правда"],[4,"Витамин С защищает от простуд всех подряд.","миф"],[5,"Вирус простуды лучше размножается в прохладном носу, чем при температуре тела.","зависит"],[4,"Прививка от гриппа снижает риск заболеть у здоровых взрослых более чем вдвое.","правда"],[1,"Нужно выпивать восемь стаканов воды в день.","миф"],[2,"Завтрак помогает похудеть.","миф"],[3,"Мобильные телефоны повышают риск опухолей мозга.","миф"],[2,"Зубная паста с фтором снижает кариес у детей.","правда"],[5,"Пробиотики при антибиотиках защищают от C. difficile-диареи, и больше всего там, где риск высок.","зависит"],[4,"Эхинацея помогает вылечить уже начавшуюся простуду.","миф"]];
+Q.forEach((q,i)=>{q.d=META[i][0];q.st=META[i][1];q.v=META[i][2];});
+
+/* ===== Telegram Mini App ===== */
+// После создания Mini App вставь сюда ссылку вида https://t.me/имя_бота/короткое_имя
+const SHARE_URL='';
+const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData!==undefined&&Telegram.WebApp.platform!=='unknown')?Telegram.WebApp:null;
+try{ if(TG){ TG.ready(); TG.expand(); const bg=getComputedStyle(document.body).backgroundColor; TG.setHeaderColor&&TG.setHeaderColor(bg); TG.setBackgroundColor&&TG.setBackgroundColor(bg); } }catch(_){}
+function hap(ok){ try{ TG&&TG.HapticFeedback&&TG.HapticFeedback.notificationOccurred(ok?'success':'error'); }catch(_){} }
+document.addEventListener('click',ev=>{ const a=ev.target.closest&&ev.target.closest('a[href^="http"]'); if(a&&TG){ ev.preventDefault(); try{TG.openLink(a.href);}catch(_){location.href=a.href;} } });
+async function shareText(x,btn){
+  try{
+    if(TG&&SHARE_URL){ TG.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(SHARE_URL)+'&text='+encodeURIComponent(x)); }
+    else if(navigator.share){ await navigator.share({text:x}); }
+    else { await navigator.clipboard.writeText(x); btn.textContent='Скопировано'; }
+  }catch(_){}
+}
+const app=document.getElementById('app');
+const fmt=n=>n.toLocaleString('ru-RU').replace(/\u00a0/g,' ')+' ₽';
+let S;
+function pickQs(){const a=shuffle(Q.map((_,i)=>i)).slice(0,12).map(i=>Q[i]);a.sort((x,y)=>x.d-y.d||Math.random()-.5);return a;}
+function fresh(){S={qs:pickQs(),i:0,order:[],hidden:[],used:{fifty:0,crowd:0,aunt:0},crowd:null,aunt:null,answered:null,won:0};startQ();}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function startQ(){S.order=shuffle([0,1,2,3]);S.hidden=[];S.crowd=null;S.aunt=null;S.answered=null;}
+function e(t,c,h){const x=document.createElement(t);if(c)x.className=c;if(h!=null)x.innerHTML=h;return x;}
+function safeSum(i){let s=0;for(const k of SAFE) if(k<i) s=PRIZES[k];return s;}
+function home(){
+  app.innerHTML='';
+  const c=e('section','card');
+  c.appendChild(e('p','muted','Викторина · прототип'));
+  c.appendChild(e('h1','','Миф или наука?'));
+  c.appendChild(e('p','','Вопросы про здоровье, каждый раз новый набор из 18. После каждого ответа смотри, что говорят исследования, и открывай источник.'));
+  c.appendChild(e('p','muted','Три подсказки: «50 на 50», «Помощь зала» и «Звонок тёте». Тётя, как водится, уверена в своём.'));
+  const b=e('button','btn','Играть: «Миллионер»');b.onclick=()=>{fresh();play();};c.appendChild(b);
+  const d=e('button','btn ghost','Быстрый режим: «Миф-детектор»');d.onclick=()=>{detStart();};c.appendChild(d);
+  app.appendChild(c);
+  app.appendChild(e('p','foot','Игра носит образовательный характер и не заменяет консультацию врача. Тема мифов вдохновлена подборкой Е. Недильского «100+ опровержений лженаучных мифов о здоровье» (2019).'));
+}
+function play(){
+  app.innerHTML='';
+  const q=S.qs[S.i];
+  const top=e('div','top','<span>Вопрос <b>'+(S.i+1)+'</b> из '+S.qs.length+'</span><span>Играем на <b>'+fmt(PRIZES[S.i])+'</b></span>');
+  app.appendChild(top);
+  const lad=e('div','ladder');
+  PRIZES.forEach((p,k)=>lad.appendChild(e('span','step'+(k<S.i?' done':'')+(k===S.i?' cur':'')+(SAFE.includes(k)?' chk':''))));
+  app.appendChild(lad);
+  const card=e('section','card');
+  card.appendChild(e('div','q',q.q));
+  const opts=e('div','opts');
+  S.order.forEach((oi,pos)=>{
+    const b=e('button','opt');
+    b.innerHTML='<span class="l">'+'АБВГ'[pos]+'</span><span style="flex:1">'+q.o[oi]+(S.crowd&&S.crowd[oi]!=null?'<span class="bar" style="width:'+S.crowd[oi]+'%"></span><small class="muted">'+S.crowd[oi]+'%</small>':'')+'</span>';
+    if(S.hidden.includes(oi)) b.classList.add('gone');
+    if(S.answered!=null){
+      b.disabled=true;
+      if(oi===q.c) b.classList.add('right');
+      else if(oi===S.answered) b.classList.add('wrong');
+    } else b.onclick=()=>answer(oi);
+    opts.appendChild(b);
+  });
+  card.appendChild(opts);
+  if(S.aunt) card.appendChild(e('div','aunt','<b>Тётя Люба:</b> «'+S.aunt+'»'));
+  if(S.answered==null){
+    const L=e('div','life');
+    const mk=(k,t,fn)=>{const b=e('button','',t);b.disabled=!!S.used[k];b.onclick=fn;L.appendChild(b);};
+    mk('fifty','50 на 50',fifty);mk('crowd','Помощь зала',crowd);mk('aunt','Звонок тёте',aunt);
+    card.appendChild(L);
+    if(S.i>0){const t=e('button','btn ghost','Забрать '+fmt(PRIZES[S.i-1]));t.onclick=()=>finish('take');card.appendChild(t);}
+  } else {
+    const ok=S.answered===q.c;
+    const ex=e('div','exp');
+    ex.appendChild(e('div','verdict '+(ok?'ok':'bad'),(ok?'Верно':'Мимо')+' · вердикт науки: '+q.t));
+    ex.appendChild(e('p','',q.e));
+    ex.appendChild(e('div','src','Источник: <a href="'+q.u+'" target="_blank" rel="noopener">'+q.s+'</a>'));
+    card.appendChild(ex);
+    const n=e('button','btn',ok?(S.i===S.qs.length-1?'К финалу':'Дальше'):'Итог');
+    n.onclick=()=>{ if(ok){ if(S.i===S.qs.length-1) finish('win'); else {S.i++;startQ();play();window.scrollTo(0,0);} } else finish('lose'); };
+    card.appendChild(n);
+  }
+  app.appendChild(card);
+  app.appendChild(e('p','foot','Не заменяет консультацию врача.'));
+}
+function answer(oi){hap(oi===S.qs[S.i].c);S.answered=oi;play();window.scrollTo(0,0);}
+function fifty(){
+  const q=S.qs[S.i];S.used.fifty=1;
+  const wrong=shuffle([0,1,2,3].filter(x=>x!==q.c&&!S.hidden.includes(x)));
+  S.hidden.push(...wrong.slice(0,Math.max(0,wrong.length-1)).slice(0,2));
+  play();
+}
+function crowd(){
+  const q=S.qs[S.i];S.used.crowd=1;
+  const vis=[0,1,2,3].filter(x=>!S.hidden.includes(x));
+  const main=40+Math.floor(Math.random()*30);
+  let left=100-main;const res={};
+  const w=vis.filter(x=>x!==q.c);
+  w.forEach((x,k)=>{const v=k===w.length-1?left:Math.floor(Math.random()*left*0.7);res[x]=v;left-=v;});
+  res[q.c]=main;S.crowd=res;play();
+}
+function aunt(){
+  const q=S.qs[S.i];S.used.aunt=1;
+  let pick=q.m;if(S.hidden.includes(pick)||pick===q.c) pick=[0,1,2,3].find(x=>x!==q.c&&!S.hidden.includes(x));
+  const pos='АБВГ'[S.order.indexOf(pick)];
+  const L=['Тут и думать нечего, я по телевизору видела. Вариант «'+pos+'».','Моя соседка так и лечилась, и ничего! Ставь «'+pos+'».','Это все знают. «'+pos+'», и не спорь с тётей.'];
+  S.aunt=L[Math.floor(Math.random()*L.length)];play();
+}
+function finish(kind){
+  app.innerHTML='';
+  const c=e('section','card');
+  let sum,title,txt;
+  if(kind==='win'){sum=PRIZES[S.qs.length-1];title='Мракобесие побеждено';txt='Все двенадцать вопросов пройдены. Теперь можно идти в семейный чат.';}
+  else if(kind==='take'){sum=PRIZES[S.i-1];title='Ты вовремя остановился';txt='Забрал выигрыш и ушёл с гордо поднятой головой.';}
+  else{sum=safeSum(S.i);title='Не повезло';txt='Мифы живучи. Но теперь ты знаешь правду по этому вопросу.';}
+  c.appendChild(e('p','muted','Игра окончена'));
+  c.appendChild(e('h2','',title));
+  c.appendChild(e('div','big',fmt(sum)));
+  c.appendChild(e('p','',txt));
+  const b=e('button','btn','Сыграть ещё раз');b.onclick=()=>{fresh();play();};c.appendChild(b);
+  const sh=e('button','btn ghost','Поделиться результатом');
+  sh.onclick=()=>shareText('Миф или наука: я ответил верно на '+(kind==='win'?S.qs.length:S.i)+' из '+S.qs.length+'. А ты?',sh);
+  c.appendChild(sh);
+  app.appendChild(c);
+  app.appendChild(e('p','foot','Не заменяет консультацию врача.'));
+}
+
+/* ===== Миф-детектор ===== */
+let D=null,TMR=null;
+const LBL={'миф':'Миф','правда':'Правда','зависит':'Зависит'};
+function detStart(){
+  const pool=Q.filter(q=>q.st);
+  D={list:shuffle(pool).slice(0,10),i:0,score:0,ans:null,t:12};
+  detShow();
+}
+function detTick(){
+  D.t=Math.max(0,D.t-0.1);
+  const b=document.getElementById('tbar');if(b) b.style.width=(D.t/12*100)+'%';
+  if(D.t<=0){clearInterval(TMR);detAnswer(null);}
+}
+function detShow(){
+  clearInterval(TMR);
+  app.innerHTML='';
+  const q=D.list[D.i];
+  app.appendChild(e('div','top','<span>Утверждение <b>'+(D.i+1)+'</b> из '+D.list.length+'</span><span>Верно: <b>'+D.score+'</b></span>'));
+  const card=e('section','card');
+  card.appendChild(e('p','muted','Миф, правда или зависит?'));
+  card.appendChild(e('div','q','«'+q.st+'»'));
+  if(D.ans===null||D.ans===undefined){
+    D.t=12;
+    const tb=e('div','');tb.style.cssText='height:6px;background:var(--line);border-radius:3px;overflow:hidden';
+    tb.innerHTML='<div id="tbar" style="height:100%;width:100%;background:var(--gold)"></div>';
+    card.appendChild(tb);
+    const row=e('div','opts');
+    ['миф','правда','зависит'].forEach(k=>{const b=e('button','opt','<span style="flex:1;text-align:center;font-weight:700">'+LBL[k]+'</span>');b.onclick=()=>detAnswer(k);row.appendChild(b);});
+    card.appendChild(row);
+    TMR=setInterval(detTick,100);
+  } else {
+    const ok=D.ans===q.v;
+    const ex=e('div','exp');
+    ex.appendChild(e('div','verdict '+(ok?'ok':'bad'),(D.ans==='timeout'?'Время вышло':ok?'Верно':'Мимо')+' · вердикт науки: '+LBL[q.v].toLowerCase()));
+    ex.appendChild(e('p','',q.e));
+    ex.appendChild(e('div','src','Источник: <a href="'+q.u+'" target="_blank" rel="noopener">'+q.s+'</a>'));
+    card.appendChild(ex);
+    const n=e('button','btn',D.i===D.list.length-1?'Результат':'Дальше');
+    n.onclick=()=>{ if(D.i===D.list.length-1) detEnd(); else {D.i++;D.ans=null;detShow();window.scrollTo(0,0);} };
+    card.appendChild(n);
+  }
+  app.appendChild(card);
+  app.appendChild(e('p','foot','Не заменяет консультацию врача.'));
+}
+function detAnswer(k){
+  clearInterval(TMR);
+  const q=D.list[D.i];
+  hap(k===q.v);
+  D.ans=k===null?'timeout':k;
+  if(k===q.v) D.score++;
+  detShow();
+}
+function detEnd(){
+  clearInterval(TMR);
+  app.innerHTML='';
+  const c=e('section','card');
+  const t=D.score>=9?'Научный скептик':D.score>=6?'Здравый смысл включён':'Мифы пока сильнее';
+  c.appendChild(e('p','muted','Миф-детектор'));
+  c.appendChild(e('h2','',t));
+  c.appendChild(e('div','big',D.score+' из '+D.list.length));
+  const b=e('button','btn','Ещё раз');b.onclick=detStart;c.appendChild(b);
+  const m=e('button','btn ghost','В меню');m.onclick=home;c.appendChild(m);
+  const sh=e('button','btn ghost','Поделиться результатом');
+  sh.onclick=()=>shareText('Миф-детектор: '+D.score+' из '+D.list.length+'. А ты?',sh);
+  c.appendChild(sh);
+  app.appendChild(c);
+  app.appendChild(e('p','foot','Не заменяет консультацию врача.'));
+}
+home();
+</script>
+</body>
+</html>
