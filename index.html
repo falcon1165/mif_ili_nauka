@@ -151,6 +151,8 @@ Q.forEach((q,i)=>{q.d=META[i][0];q.st=META[i][1];q.v=META[i][2];});
 /* ===== Telegram Mini App ===== */
 // После создания Mini App вставь сюда ссылку вида https://t.me/имя_бота/короткое_имя
 const SHARE_URL='https://t.me/mif_ili_nauka_bot/myapp';
+// Адрес сайта: ссылка для тех, кто открыл игру не из Telegram
+const WEB_URL='https://falcon1165.github.io/mif_ili_nauka/';
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData!==undefined&&Telegram.WebApp.platform!=='unknown')?Telegram.WebApp:null;
 try{ if(TG){ TG.ready(); TG.expand(); const bg=getComputedStyle(document.body).backgroundColor; TG.setHeaderColor&&TG.setHeaderColor(bg); TG.setBackgroundColor&&TG.setBackgroundColor(bg); } }catch(_){}
 function hap(ok){ try{ TG&&TG.HapticFeedback&&TG.HapticFeedback.notificationOccurred(ok?'success':'error'); }catch(_){} }
@@ -158,8 +160,8 @@ document.addEventListener('click',ev=>{ const a=ev.target.closest&&ev.target.clo
 async function shareText(x,btn){
   try{
     if(TG&&SHARE_URL){ TG.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(SHARE_URL)+'&text='+encodeURIComponent(x)); }
-    else if(navigator.share){ await navigator.share({text:x}); }
-    else { await navigator.clipboard.writeText(x); btn.textContent='Скопировано'; }
+    else if(navigator.share){ await navigator.share({text:x,url:WEB_URL}); }
+    else { await navigator.clipboard.writeText(x+' '+WEB_URL); btn.textContent='Скопировано'; }
   }catch(_){}
 }
 const app=document.getElementById('app');
